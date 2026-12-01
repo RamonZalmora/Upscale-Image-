@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 from .compressor import encode_image
-from .image_utils import inspect_image, reserve_output, safe_name, SCALES, output_dimensions, check_dimensions
+from .image_utils import inspect_image, reserve_output, safe_name, valid_scale, output_dimensions, check_dimensions
 from .upscaler import Upscaler, Cancelled
 from .print_utils import print_guidance
 
@@ -21,7 +21,7 @@ DEFAULTS = dict(scale=2, quality='high', dpi=False, compress=False, compression=
 
 def validate_options(raw):
     options = {**DEFAULTS, **{key: value for key, value in raw.items() if key in DEFAULTS}}
-    if isinstance(options['scale'], bool) or options['scale'] not in SCALES or options['model'] not in ('detail', 'light') or options['quality'] not in ('superfast', 'fast', 'balanced', 'high'):
+    if not valid_scale(options['scale']) or options['model'] not in ('detail', 'light') or options['quality'] not in ('superfast', 'fast', 'balanced', 'high'):
         raise ValueError('Invalid scale or quality')
     if options['operation'] not in ('upscale', 'compress') or options['print_paper'] not in ('none', 'a4', 'letter'):
         raise ValueError('Invalid operation or paper')

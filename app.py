@@ -17,6 +17,7 @@ try:
     from filelock import FileLock, Timeout
     import torch
     import cv2
+    from core.image_utils import LONG_EDGE_TARGETS
     from core.queue_manager import QueueManager
 except (ImportError, OSError) as exc:
     print(f'Missing dependency: {exc}. Run install.bat, or pip install -r requirements.txt.')
@@ -65,7 +66,7 @@ def create_app(root=ROOT, engine=None):
 
     @app.get('/')
     def index():
-        return render_template('index.html', token=token)
+        return render_template('index.html', token=token, long_edge_targets=LONG_EDGE_TARGETS)
 
     @app.get('/api/state')
     def state():

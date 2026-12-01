@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from .image_utils import SCALES, check_dimensions
+from .image_utils import valid_scale, check_dimensions
 from .light_upscaler import LightUpscaler
 
 MODEL_URL = 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth'
@@ -129,11 +129,14 @@ class Upscaler:
 
     def upscale(self, image, scale=2, quality='high', progress=lambda p: None, checkpoint=lambda: None, model_name='detail'):
         import torch
-        if isinstance(scale, bool) or scale not in SCALES or model_name not in ('detail', 'light') or quality not in ('superfast', 'fast', 'balanced', 'high'):
+        if not valid_scale(scale) or model_name not in ('detail', 'light') or quality not in ('superfast', 'fast', 'balanced', 'high'):
             raise ValueError('Invalid upscale settings')
         with self.lock:
             width, height = image.size
             dimensions = check_dimensions(width, height, scale, model_name)
+            if dimensions == image.size:
+                checkpoint()
+                return image.copy()
             if model_name == 'light':
                 path = self.ensure_model(lambda p: progress(p * .05), checkpoint, 'light')
                 self.light.load(path)
@@ -175,7 +178,7 @@ class Upscaler:
 
     @staticmethod
     def _finish_output(output, image, dimensions):
-        # Fractional scales resample neural results, never replace AI inference.
+        # Resample the neural result to the requested dimensions.
         if output.size != dimensions:
             output = output.resize(dimensions, Image.Resampling.LANCZOS)
         if 'A' in image.getbands() or 'transparency' in image.info:

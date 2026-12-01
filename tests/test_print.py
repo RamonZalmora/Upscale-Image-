@@ -5,6 +5,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
+from core.image_utils import output_dimensions
 from core.print_utils import print_guidance
 from core.queue_manager import validate_options
 from test_app import ApiWorkflowTests, sample, wait_until
@@ -39,6 +40,42 @@ class NewWorkflowTests(unittest.TestCase):
     setUp = ApiWorkflowTests.setUp
     tearDown = ApiWorkflowTests.tearDown
     add = ApiWorkflowTests.add
+
+    def test_long_edge_choices_and_dimensions(self):
+        page = self.client.get('/').get_data(as_text=True)
+        for target in (3000, 3500, 4000, 4500, 5000):
+            with self.subTest(target=target):
+                self.assertIn(f'<option value="{target}">{target} px</option>', page)
+                self.assertEqual(output_dimensions(400, 200, target), (target, target // 2))
+                self.assertEqual(output_dimensions(200, 400, target), (target // 2, target))
+                self.assertEqual(output_dimensions(200, 200, target), (target, target))
+        self.assertEqual(output_dimensions(16, 256, 3500), (219, 3500))
+        self.assertEqual(output_dimensions(0, 0, 3000), (0, 0))
+        with self.assertRaises(ValueError):
+            validate_options({'scale': 3200})
+
+    def test_long_edge_queue_exports_with_both_models(self):
+        cases = (
+            ((32, 8), {}, 'detail', 3000, (3000, 750)),
+            ((8, 32), {'scale': 4000}, 'light', 3500, (875, 3500)),
+            ((5200, 8), {'scale': 5000}, 'detail', 5000, (5200, 8)),
+        )
+        expected = {}
+        for size, options, model, target, dimensions in cases:
+            key = self.add(Image.new('RGBA', size), 'target.png', options)
+            self.manager.control('apply', [key], {'scale': target, 'model': model, 'quality': 'fast'})
+            expected[key] = dimensions
+        for job in self.manager.snapshot()['jobs']:
+            self.assertEqual((job['output_width'], job['output_height']), expected[job['id']])
+
+        self.manager.control('start')
+        wait_until(lambda: not self.manager.snapshot()['running'])
+        for key, dimensions in expected.items():
+            job = self.manager.jobs[key]
+            self.assertEqual(job['status'], 'Completed', job['error'])
+            with Image.open(self.manager.job_path(key)) as image:
+                self.assertEqual(image.size, dimensions)
+                self.assertEqual(image.getpixel((0, 0))[3], 0)
 
     def test_compress_only_does_not_invoke_ai_or_change_pixels(self):
         rng=np.random.default_rng(42)

@@ -46,6 +46,11 @@ aplikasi dapat dipakai offline. Model yang rusak ditolak, bukan dipakai diam-dia
 
 Untuk mengubah settings file yang sudah masuk, pilih baris **Waiting**, ubah
 settings, lalu **Apply to selected waiting**. Settings file aktif tidak diubah.
+Untuk menentukan ukuran dalam piksel, pilih **Target sisi terpanjang** di menu
+**Upscale**: 3000, 3500, 4000, 4500, atau 5000 px. Gambar yang lebih kecil
+diproses dengan model AI pilihan, lalu disesuaikan ke target dengan rasio aspek
+tetap. Jika sisi terpanjang sudah mencapai atau melampaui target, dimensi
+dipertahankan dan pengaturan ekspor tetap diterapkan.
 Remove/Clear Queue hanya membersihkan antrean dan cache input/thumbnail; hasil final
 **tetap ada**. Delete pada baris Completed menghapus hasil final di disk.
 Antrean disimpan otomatis di SQLite. Setelah restart, proses yang terputus kembali

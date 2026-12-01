@@ -3,17 +3,34 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 SCALES = (1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5)
+LONG_EDGE_TARGETS = (3000, 3500, 4000, 4500, 5000)
+
+
+def valid_scale(scale):
+    return not isinstance(scale, bool) and (scale in SCALES or scale in LONG_EDGE_TARGETS)
 
 
 def output_dimensions(width, height, scale):
-    if isinstance(scale, bool) or scale not in SCALES:
+    if not valid_scale(scale):
         raise ValueError('Invalid upscale scale')
+    if scale in LONG_EDGE_TARGETS:
+        longest = max(width, height)
+        if not width or not height or longest >= scale:
+            return width, height
+        target = int(scale)
+        # Round half up using integer arithmetic and keep thin images at least 1 px wide/high.
+        return (
+            max(1, (width * target + longest // 2) // longest),
+            max(1, (height * target + longest // 2) // longest),
+        )
     # Round half pixels up, matching JavaScript Math.round.
     return int(width * scale + .5), int(height * scale + .5)
 
 
 def check_dimensions(width, height, scale, model_name):
     dimensions = output_dimensions(width, height, scale)
+    if dimensions == (width, height):
+        return dimensions
     native = 2 if model_name == 'light' else 4
     if max(width * height * native**2, dimensions[0] * dimensions[1]) > 100_000_000:
         raise ValueError('AI or final output exceeds the safe 100 megapixel limit.')
